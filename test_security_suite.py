@@ -1,15 +1,8 @@
-
-1. Quick Update on security_suite.py
-
-Open security_suite.py on GitHub, click the pencil icon (Edit this file), and update line 5 in the module docstring from License: GPL-3.0 to:
-License: Apache-2.0
-
-
 #!/usr/bin/env python3
 """
 Unit Test Suite for Ubuntu Security Suite
 Author: Maria Carolina Bray
-License: GPL-3.0
+License: Apache-2.0
 """
 
 import json
@@ -199,5 +192,3 @@ class TestEngineAndFormatter(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
