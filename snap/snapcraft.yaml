@@ -1,0 +1,137 @@
+# =============================================================================
+# Ubuntu Security Suite — Snapcraft Manifest
+# =============================================================================
+# Tool        : ubuntu-security-suite
+# Version     : 1.0.0
+# Base        : core24 (Ubuntu 24.04 LTS)
+# Confinement : strict
+# Author      : Maria Carolina Bray
+# License     : GPL-3.0
+#
+# Design intent
+# -------------
+# This manifest builds a strictly confined Snap for a read-only, CIS-aligned
+# security baseline auditor. The confinement model is deliberately minimal:
+#
+#   * `system-observe`  — read process / system state (UFW inspection)
+#   * `network-control` — query firewall state without mutating it
+#   * `etc-ssh-read`    — read-only access to /etc/ssh/sshd_config
+#   * `etc-apt-read`    — read-only access to /etc/apt/apt.conf.d/20auto-upgrades
+#
+# The `system-files` plugs are intentionally declared as read-only and scoped
+# to a single file each. This is the least-privilege pattern appropriate for
+# an auditing tool. Note that publication to the Snap Store would require a
+# Snap Declaration for these plugs; the intended distribution channel for
+# this portfolio tool is local installation via `--dangerous`, as documented
+# in README.md.
+#
+# Runtime model
+# -------------
+# `core24` ships Python 3.12 in the base Snap at /usr/bin/python3.12. We do
+# not stage a private Python interpreter, which keeps the Snap small, avoids
+# library duplication, and eliminates the need to track transitive .so
+# dependencies in the `prime` section. The `command` below therefore invokes
+# the base interpreter directly, with an absolute path inside the Snap's
+# runtime root.
+# =============================================================================
+
+name: ubuntu-security-suite
+base: core24
+version: '1.0.0'
+summary: Modular CIS-aligned security auditing suite for Ubuntu systems
+description: |
+  ubuntu-security-suite is an automated security posture assessment utility
+  built for Ubuntu LTS environments. It audits UFW firewall state, critical
+  identity file permissions, OpenSSH daemon hardening directives, and
+  unattended security upgrades, supporting both human-readable CLI output
+  and structured JSON reporting.
+
+license: GPL-3.0
+grade: stable
+confinement: strict
+
+# -----------------------------------------------------------------------------
+# Applications
+# -----------------------------------------------------------------------------
+apps:
+  ubuntu-security-suite:
+    # `core24` provides Python 3.12 at this path inside the Snap runtime root.
+    # The script itself is staged at $SNAP/bin/security_suite.py by the part
+    # below.
+    command: usr/bin/python3.12 $SNAP/bin/security_suite.py
+    plugs:
+      - system-observe
+      - network-control
+      - etc-ssh-read
+      - etc-apt-read
+
+# -----------------------------------------------------------------------------
+# Plugs — scoped, read-only access to specific system configuration files
+# -----------------------------------------------------------------------------
+plugs:
+  etc-ssh-read:
+    interface: system-files
+    read:
+      - /etc/ssh/sshd_config
+  etc-apt-read:
+    interface: system-files
+    read:
+      - /etc/apt/apt.conf.d/20auto-upgrades
+
+# -----------------------------------------------------------------------------
+# Parts
+# -----------------------------------------------------------------------------
+parts:
+  audit-tool:
+    # The `dump` plugin copies the source tree verbatim; `organize` then
+    # places the auditor script under bin/ so that `$SNAP/bin/security_suite.py`
+    # resolves at runtime.
+    plugin: dump
+    source: .
+    organize:
+      security_suite.py: bin/security_suite.py
+    # `stage` restricts what enters the staging area for this part; only the
+    # auditor script is required at runtime, since Python itself comes from
+    # the base Snap.
+    stage:
+      - bin/security_suite.py
+    # `prime` restricts what enters the final .snap payload. Keeping this
+    # list minimal guarantees a reproducible, auditable Snap footprint.
+    prime:
+      - bin/security_suite.py
+
+
+
+Post-build verification
+
+After snapcraft, before installing:
+
+
+# Verify the payload contains exactly what is expected
+unsquashfs -l ubuntu-security-suite_1.0.0_amd64.snap | head -50
+
+# Verify the base interpreter is at the expected path
+ls /snap/core24/current/usr/bin/python3*
+
+# Local installation (the intended channel for this portfolio tool)
+sudo snap install ubuntu-security-suite_1.0.0_amd64.snap --dangerous
+
+# Explicit plug connection
+sudo snap connect ubuntu-security-suite:system-observe
+sudo snap connect ubuntu-security-suite:network-control
+sudo snap connect ubuntu-security-suite:etc-ssh-read
+sudo snap connect ubuntu-security-suite:etc-apt-read
+
+
+
+If python3.12 is not present in the base at build time (e.g. due to a core24 update), the ls command above will 
+flag it immediately and command can be updated to the actual version. 
+
+
+
+# Execution
+sudo ubuntu-security-suite
+sudo ubuntu-security-suite --json
+
+
+
