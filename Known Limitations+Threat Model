@@ -1,0 +1,33 @@
+## Threat Model
+
+This tool is designed for **local, read-only security auditing** of Ubuntu LTS systems. The threat model is deliberately narrow:
+
+| Asset | Threat | Mitigation |
+| :--- | :--- | :--- |
+| System configuration files (`/etc/shadow`, `/etc/ssh/sshd_config`, etc.) | Unauthorized modification | The Snap declares **read-only** `system-files` plugs; the auditor never writes to system paths. |
+| Audit report (stdout / JSON) | Tampering or exfiltration | Output is written to stdout only; no network egress, no telemetry, no remote logging. |
+| Snap runtime | Privilege escalation | `confinement: strict` on `core24`; plugs are scoped to a single file each. |
+| Distribution channel | Supply-chain tampering | Local installation via `--dangerous` is **explicitly documented** as the intended channel for this portfolio tool. Publication to the Snap Store would require a Snap Declaration for the `system-files` plugs. |
+
+**What this tool does NOT protect against:**
+- A compromised host (the auditor reads from a system that may already be untrusted).
+- A malicious user with write access to the audit report or to the Snap payload.
+- Network-based attacks (the tool performs no network operations beyond querying UFW state).
+- Side-channel attacks on the Snap runtime.
+
+## Known Limitations
+
+The following limitations are **by design** or **out of scope** for v2.0.0:
+
+| Limitation | Details |
+| :--- | :--- |
+| **No PAM / `login.defs` / `sysctl` checks** | The auditor covers UFW, critical file permissions, OpenSSH hardening, and unattended upgrades only. PAM configuration, `login.defs`, `sysctl`, and `pam.d` are **not** audited. |
+| **No UFW rule inspection** | The auditor verifies the UFW operational state and the default incoming policy. Individual rule inspection (`ufw status numbered`) is **not** performed. |
+| **No `S_ISREG` bypass via bind mounts** | The `S_ISREG` check rejects symlinks and special files, but a bind-mounted regular file with permissive mode is still reported as `FAIL` only if its mode exceeds the baseline. |
+| **`sshd_config` parsing is line-based** | The auditor strips inline comments and tolerates `;` terminators, but does **not** implement a full `sshd_config` grammar (e.g., `Match` blocks, `Include` directives). |
+| **APT directive matching is heuristic** | The `Unattended-Upgrade` check uses a tolerant regex, not a full APT parser. Edge cases (e.g., multi-line directives) may be missed. |
+| **No `--strict` mode** | `ExitCode.INCOMPLETE` (3) is returned when `INFO` or `WARN` findings are present, but there is no `--strict` flag to treat `WARN` as `NON_COMPLIANT`. |
+| **No remote / agent mode** | The tool is local-only. There is no agent, daemon, or remote reporting capability. |
+| **Snap Store publication** | The `system-files` plugs require a Snap Declaration for Store publication. The intended channel is local installation via `--dangerous`, as documented. |
+
+**Contributions that address any of the above limitations are welcome.**
