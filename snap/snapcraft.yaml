@@ -6,7 +6,7 @@
 # Base        : core24 (Ubuntu 24.04 LTS)
 # Confinement : strict
 # Author      : Maria Carolina Bray
-# License     : GPL-3.0
+# License     : Apache-2.0
 #
 # Design intent
 # -------------
@@ -46,7 +46,7 @@ description: |
   unattended security upgrades, supporting both human-readable CLI output
   and structured JSON reporting.
 
-license: GPL-3.0
+license: Apache-2.0
 grade: stable
 confinement: strict
 
@@ -99,39 +99,3 @@ parts:
     # list minimal guarantees a reproducible, auditable Snap footprint.
     prime:
       - bin/security_suite.py
-
-
-
-Post-build verification
-
-After snapcraft, before installing:
-
-
-# Verify the payload contains exactly what is expected
-unsquashfs -l ubuntu-security-suite_1.0.0_amd64.snap | head -50
-
-# Verify the base interpreter is at the expected path
-ls /snap/core24/current/usr/bin/python3*
-
-# Local installation (the intended channel for this portfolio tool)
-sudo snap install ubuntu-security-suite_1.0.0_amd64.snap --dangerous
-
-# Explicit plug connection
-sudo snap connect ubuntu-security-suite:system-observe
-sudo snap connect ubuntu-security-suite:network-control
-sudo snap connect ubuntu-security-suite:etc-ssh-read
-sudo snap connect ubuntu-security-suite:etc-apt-read
-
-
-
-If python3.12 is not present in the base at build time (e.g. due to a core24 update), the ls command above will 
-flag it immediately and command can be updated to the actual version. 
-
-
-
-# Execution
-sudo ubuntu-security-suite
-sudo ubuntu-security-suite --json
-
-
-
